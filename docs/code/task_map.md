@@ -15,6 +15,7 @@ and are changed per run with `--set section.key=value` or `--patch file.yaml`
 | --- | --- | --- | --- |
 | Replicate the paper (train CEDAR, test BCC, AUC over 10 seeds) | `scripts/run_paper_replication.py` | `training.select_experiment_table`, `models.score_task`, `evaluation.auc` | run folder: `de_genes.csv`, `test_scores.csv`, metrics in `run_metadata.json` |
 | Run it with frozen normalization (the honest validation) | `scripts/run_paper_replication.py --set dataset.normalization.mode=frozen --set 'dataset.normalization.reference_cohorts=[CEDAR]'` | as above plus `normalization.fit_normalizer`, `normalization.apply_normalizer` | as above |
+| Try another model (LightGBM, XGBoost, ...) | add `--model-config lightgbm` to any of the commands in this table; the full sequence is in [model_comparison.md](model_comparison.md) | `classifiers.classifier_steps`, `models.build_paper_pipeline` | as the command you added it to |
 | Try another task or setting | `scripts/run_paper_replication.py --set experiment.task=pdac_vs_benign` (any `--set`) | as above | as above, run named from the changes |
 | See only the gene selection (29 / 36 genes) | `scripts/replicate_de_selection.py` | `selection.select_de_genes` | `de_genes.csv` |
 | Check that the train/test splits match the lab sheet | `scripts/check_task_splits.py` | `training.select_experiment_genes`, `data.Dataset` masks | printout, no run folder |
@@ -39,7 +40,7 @@ The data files live outside the repo, in the folder named by `PDAC_DATA_ROOT` (i
 | `pdac_genecount.csv` | every run on raw counts | raw gene counts, genes in rows, samples in columns |
 | `pdac_meta.csv` | every run | per-sample diagnosis and cohort (CEDAR / BCC) |
 | `updated_intrinsic.csv` | joint and frozen normalization (default) | the paper's intrinsic / extrinsic gene factors |
-| `updated_factors.csv` | runs with our own factors | factors we fitted ourselves with NMF |
+| `our_updated_factors.csv` | runs with our own factors | factors we fitted ourselves with NMF |
 | `normalized_pdac_genecount.csv` | runs on the paper's already normalized matrix | the shipped normalized matrix (`dataset.normalization=null`) |
 | `reference_data_counts.csv` | `scripts/fit_reference_factors.py` | healthy reference counts used to fit the factors |
 | `reference/paper_genes.yaml` (in the repo) | `scripts/compare_genes.py` | the genes the paper names |

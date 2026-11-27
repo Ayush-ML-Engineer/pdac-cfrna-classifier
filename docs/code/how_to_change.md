@@ -44,23 +44,40 @@ Example: PDAC vs pancreatitis only.
 Remember that the genes are chosen with `gene_selection_task`, which defaults to `pdac_vs_all`.
 Changing only `task` keeps the paper's gene list; change both to select genes for the new task.
 
-## 3. Change the classifier
+## 3. Change, switch or add a classifier
 
-Small changes (more trees, different `max_features`) are only settings:
-`--set model.n_estimators=500`.
+The pipeline (`models.build_paper_pipeline`) is always `log` (log1p), `smote`, then the classifier.
+Which classifier comes from the model config: its `type` is a key of `classifiers.CLASSIFIERS`
+and its `params` are that model's own settings. See [model_comparison.md](model_comparison.md) for
+how to run and compare models.
 
-Changing the structure (another algorithm, another step in the pipeline):
+- **A setting of the current model:** `--set model.params.n_estimators=500`.
+- **Another model that already exists:** `--model-config lightgbm` (reads
+  `configs/models/lightgbm.yaml` instead of `configs/model.yaml`).
+- **A model that does not exist yet** (for example logistic regression):
+  1. In `classifiers.py` write a parameter class (settings with defaults and bounds; unknown keys
+     are errors) and a `_<name>_steps(params, seed)` function that returns the steps after SMOTE.
+     The last step must be named `clf`. Import a third-party library inside that function, so
+     the repository still works without it installed.
+  2. Add one line to `classifiers.CLASSIFIERS`.
+  3. Add `configs/models/<name>.yaml` (type, name and the params you want as defaults).
+  4. Install the library (`uv add <package>`) and add its name to
+     `bundle.VERSION_REPORTED_PACKAGES` and `bundle.OPTIONAL_CHECKED_PACKAGES`, so a saved model
+     is refused when loaded with another version.
+  5. Test: `tests/test_classifiers.py` already runs every entry of the registry (defaults are
+     valid, the last step is `clf`, scores are probabilities and repeatable). Add a test of your
+     own only for what is special about the model.
+- **Something only one model needs** (scaling, a special argument, an extra step) belongs in that
+  model's steps function and nowhere else. Examples already there: LightGBM and XGBoost get a
+  `to_array` step that removes the gene names, because they reject names with characters such as
+  `[`, `<` or `:`; a model that needs scaling would return `("scale", StandardScaler())` before
+  its `clf` step.
 
-1. Edit `models.build_paper_pipeline`. Keep the step names `log`, `smote`, `rf` unless you also
-   update everything that looks them up by name.
-2. If the new model needs settings, add them to `model_config.ModelConfig` and `configs/model.yaml`
-   (recipe 1).
-3. `predict.predict_scores` uses `pipeline.classes_` and `predict_proba`, so the new model must
-   provide both.
-4. Old bundles still load but were trained with the old pipeline. Retrain with
-   `scripts/train_model.py` and bump `bundle.BUNDLE_FORMAT_VERSION` if the saved structure changed
-   in a way old code cannot read.
-5. Test: `tests/test_models.py` (and `tests/test_models_balance.py` for the SMOTE settings).
+A model must provide `predict_proba` and `classes_`, because `predict.predict_scores` and
+`models.score_task` use them, and it must give the same result for the same seed.
+
+Old bundles still load. Bump `bundle.BUNDLE_FORMAT_VERSION` only if the saved structure changed
+in a way old code cannot read.
 
 SMOTE must stay inside the pipeline. It only acts while fitting, so it never touches validation or
 new samples. Do not resample before calling `models.score_task`.

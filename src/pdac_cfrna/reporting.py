@@ -1,4 +1,8 @@
-"""Summarize finished runs (runs/*/run_metadata.json) into a table for the report."""
+"""Summarize finished runs (runs/*/run_metadata.json) into a table for the report.
+
+The "changes" column lists the --set / --patch arguments a run used, so runs of the same default
+configs stay distinguishable.
+"""
 
 from __future__ import annotations
 
@@ -10,6 +14,7 @@ import pandas as pd
 COLUMNS = [
     "experiment",
     "task",
+    "model",
     "changes",
     "genes",
     "mean_auc",
@@ -19,6 +24,15 @@ COLUMNS = [
     "ci_high",
     "run_folder",
 ]
+
+
+def _model_type(meta: dict[str, object]) -> str:
+    """The model family of a run; runs saved before model types existed were random forests."""
+    config = meta.get("config")
+    model = config.get("model") if isinstance(config, dict) else None
+    if isinstance(model, dict):
+        return str(model.get("type", "random_forest"))
+    return "random_forest"
 
 
 def runs_table(runs_root: str | Path) -> pd.DataFrame:
@@ -40,6 +54,7 @@ def runs_table(runs_root: str | Path) -> pd.DataFrame:
         rows[meta["experiment_name"]] = {
             "experiment": meta["experiment_name"],
             "task": meta["task"],
+            "model": _model_type(meta),
             "changes": "; ".join(c.removeprefix("--set ") for c in changes) if changes else "",
             "genes": results.get("n_genes"),
             "mean_auc": results["mean_auc"],
@@ -49,8 +64,11 @@ def runs_table(runs_root: str | Path) -> pd.DataFrame:
             "ci_high": results.get("seed_averaged_ci_high"),
             "run_folder": folder.name,
         }
-    table = pd.DataFrame(list(rows.values()), columns=COLUMNS)
-    return table.sort_values("experiment").reset_index(drop=True)
+    return (
+        pd.DataFrame(list(rows.values()), columns=COLUMNS)
+        .sort_values("experiment")
+        .reset_index(drop=True)
+    )
 
 
 def _cell(value: object) -> str:

@@ -27,7 +27,7 @@ result must say which mode it used.
 
 ## D2. SMOTE lives inside the pipeline (2026-11)
 
-**What.** `models.build_paper_pipeline` is `log` (log1p), `smote`, `rf`, an imblearn Pipeline.
+**What.** `models.build_paper_pipeline` is `log` (log1p), `smote`, then the classifier (`clf`), an imblearn Pipeline.
 SMOTE adds `n_synthetic_pdac` synthetic PDAC samples (default 100; `null` balances exactly) and
 only while fitting.
 
@@ -158,6 +158,29 @@ names a `module.name` or file that does not exist.
 reminder that does not rely on anyone remembering.
 
 **Cost.** 44 functions still have no docstring and show as `_no docstring_` in the reference.
+
+## D13. One pipeline, many models, chosen by the model config (2026-11)
+
+**What.** The pipeline stays `log`, `smote`, classifier. The classifier comes from
+`classifiers.CLASSIFIERS`, picked by the `type` in the model config; its settings sit under
+`params`. `--model-config lightgbm` swaps in `configs/models/lightgbm.yaml` for any script. Because
+`models.build_paper_pipeline` is the only place that builds a model, replication, training,
+threshold selection and prediction all work with every registered model without further changes.
+Anything one model needs is written in that model's own steps function.
+
+**Why.** The next phase is trying several models (LightGBM, then XGBoost, then whatever the
+results suggest) on the same data, splits, normalization and threshold procedure. A registry keeps
+the comparison fair, because nothing else changes between models, and keeps adding a model to one
+function, one registry line and one YAML file.
+
+**Cost.**
+- The model config format changed: the flat random-forest fields moved under `params`, so
+  `--set model.n_estimators=50` is now `--set model.params.n_estimators=50`.
+- The default settings of LightGBM and XGBoost are starting values for about 150 samples, not tuned.
+  Tuning them on BCC and then reporting BCC would be leakage; tune on CEDAR or keep the defaults.
+- Scores of different models are on different scales, so every model needs its own threshold
+  run; the 0.28 of the random forest does not transfer.
+- The function is still called `models.build_paper_pipeline`, although it builds any registered model.
 
 ## Open items
 

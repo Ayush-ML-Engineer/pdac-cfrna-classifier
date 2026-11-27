@@ -86,7 +86,7 @@ a single new sample and cannot make a bundle.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `pipeline` | fitted imblearn Pipeline | steps `log` (log1p), `smote` (fit only), `rf` |
+| `pipeline` | fitted imblearn Pipeline | steps `log` (log1p), `smote` (fit only), then the model's own steps ending in `clf` (LightGBM and XGBoost also have `to_array` before it) |
 | `genes` | list of str | training genes, in the column order the pipeline expects |
 | `normalizer` | `NormalizationConstants` | frozen constants |
 | `metadata` | dict | see below |
@@ -120,12 +120,14 @@ arguments applied).
 | --- | --- | --- |
 | dataset | `configs/dataset.yaml` | `name`, `matrix` (`path`, `orientation`), `normalization` (`factors`, `mode`, `reference_cohorts`), `metadata` (`path`, `sample_id_column`, `label_column`, `cohort_column`), `class_map`, `positive_class`, `unmapped`, `split` (`train_cohorts`, `validation_cohorts`) |
 | experiment | `configs/experiment.yaml` | `name`, `task`, `gene_selection_task`, `variance_cutoff`, `alpha`, `log_variance`, `n_synthetic_pdac`, `seed`, `n_seeds` |
-| model | `configs/model.yaml` | `name`, `n_estimators`, `max_features`, `min_samples_leaf`, `bootstrap` |
+| model | `configs/model.yaml`, or `configs/models/<name>.yaml` with `--model-config` | `name`, `description`, `type` (a key of `classifiers.CLASSIFIERS`), `params` (the settings of that type; defaults of the ones you leave out are filled in) |
 
 Constraints worth knowing: `reference_cohorts` is only allowed with `mode: frozen`;
 the experiment `name` and the model `name` may only contain letters, digits, `_` and `-`;
 `task` and `gene_selection_task` must be keys of `experiment.TASKS`; `n_synthetic_pdac: null`
-means SMOTE balances the classes exactly.
+means SMOTE balances the classes exactly. Settings of the model are written under `params` and
+changed with `--set model.params.<key>=<value>`; a key that does not belong to the model's type is
+an error.
 
 ## 5. Files in a run folder
 
@@ -169,7 +171,7 @@ Other files, by script:
 `threshold.json` keys: `choose_on` (`validation` or `train`), `rule`, `n_final_genes`,
 `validation_apparent` (`counts` = tp/fn/tn/fp, `rates` = `[estimate, low, high]` Wilson interval
 for sensitivity, specificity, ppv, npv), `validation_cv` (`threshold_median`, `threshold_min`,
-`threshold_max`, `sensitivity`, `specificity`, `ppv`, `counts`: the honest estimate from choosing the
+`threshold_max`, `sensitivity`, `specificity`, `ppv`: the honest estimate from choosing the
 threshold on part of the samples and testing on the rest), and `threshold`, the chosen value.
 With `--choose-on train` the file has `gene_selection`, `genes_per_fold`, `training_oof` and
 `validation` (the threshold was locked beforehand) instead of the apparent and cv blocks.

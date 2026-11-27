@@ -6,6 +6,8 @@ settings (the paper replication). A particular run changes only what it needs:
     --patch FILE.yaml        a small YAML with just the differences (same structure, optional)
     --set section.key=value  one change on the command line (YAML syntax for the value)
     --name NAME              the run name (otherwise derived from the changes)
+    --model-config NAME      use configs/models/NAME.yaml as the model settings instead of
+                             configs/model.yaml (for example lightgbm)
 
 The three sections and the changes are merged into one validated ``RunConfig`` that is saved in
 the run folder, so any run can be repeated from that one file.
@@ -86,6 +88,9 @@ def parse_set(arg: str) -> tuple[list[str], Any]:
     The value is read as YAML, so ``null``, ``true``, ``3``, ``0.01`` and ``[A, B]`` work, and a
     plain word stays a string.
     """
+    arg = arg.strip()
+    if len(arg) >= 2 and arg[0] == arg[-1] and arg[0] in "'\"":
+        arg = arg[1:-1]  # cmd.exe passes quote characters through; drop one wrapping pair
     if "=" not in arg:
         raise ValueError(f"--set expects KEY=VALUE, got {arg!r}")
     key, _, text = arg.partition("=")
@@ -128,13 +133,29 @@ def _auto_name(base_name: str, tree: Mapping[str, Any]) -> str:
     return f"{base_name}-{digest[:8]}"
 
 
+def model_preset_path(model_config: str, config_dir: Path) -> Path:
+    """configs/models/<name>.yaml, with a message listing the available names if it is missing."""
+    folder = config_dir / "models"
+    path = folder / f"{model_config}.yaml"
+    if not path.is_file():
+        available = sorted(p.stem for p in folder.glob("*.yaml")) if folder.is_dir() else []
+        raise FileNotFoundError(
+            f"no model config {model_config!r} in {folder}; available: {available}"
+        )
+    return path
+
+
 def load_run_config(
     set_args: Sequence[str] = (),
     patch_files: Sequence[str | Path] = (),
     name: str | None = None,
     config_dir: Path = CONFIG_DIR,
+    model_config: str | None = None,
 ) -> RunConfig:
     """Defaults from the three YAML files, then the patch files, then the --set changes.
+
+    With `model_config`, the model section starts from configs/models/<model_config>.yaml
+    instead of configs/model.yaml.
 
     Raises:
         ValueError: a bad override, an unknown field, or a combination that fails validation.
@@ -144,6 +165,9 @@ def load_run_config(
     tree: dict[str, Any] = {s: read_yaml_mapping(config_dir / f"{s}.yaml") for s in SECTIONS}
     applied: list[str] = []
     name_given = name is not None
+    if model_config is not None:
+        tree["model"] = read_yaml_mapping(model_preset_path(model_config, config_dir))
+        applied.append(f"--model-config {model_config}")
 
     for patch_file in patch_files:
         patch_path = Path(patch_file)
@@ -156,7 +180,12 @@ def load_run_config(
             if not isinstance(values, dict):
                 raise ValueError(f"{patch_path}: {section!r} must be a block with fields")
             name_given = name_given or "name" in values and section == "experiment"
-            tree[section] = deep_merge(tree[section], values)
+            if section == "model" and values.get("type", tree[section].get("type")) != tree[
+                section
+            ].get("type"):
+                tree[section] = values  # another model type: its settings replace, never merge
+            else:
+                tree[section] = deep_merge(tree[section], values)
         applied.append(f"--patch {patch_path.name}")
 
     for arg in set_args:
@@ -179,7 +208,7 @@ def load_run_config(
 
 
 def add_config_arguments(parser: argparse.ArgumentParser) -> None:
-    """Add --patch, --set, --name and --config-dir to a script's parser."""
+    """Add --patch, --set, --name, --model-config and --config-dir to a script's parser."""
     parser.add_argument(
         "--patch",
         action="append",
@@ -197,6 +226,11 @@ def add_config_arguments(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--name", help="run name (default: derived from the changes)")
     parser.add_argument(
+        "--model-config",
+        metavar="NAME",
+        help="model settings from configs/models/NAME.yaml (default: configs/model.yaml)",
+    )
+    parser.add_argument(
         "--config-dir", type=Path, default=CONFIG_DIR, help="folder with the three default YAMLs"
     )
 
@@ -207,6 +241,7 @@ def config_from_args(args: argparse.Namespace) -> RunConfig:
         patch_files=args.patch,
         name=args.name,
         config_dir=args.config_dir,
+        model_config=args.model_config,
     )
 
 

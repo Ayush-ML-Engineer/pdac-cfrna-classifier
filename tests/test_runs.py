@@ -26,9 +26,7 @@ def _cfg() -> RunConfig:
         }
     )
     experiment = ExperimentConfig(name="my_exp", task="pdac_vs_benign", seed=5)
-    model = ModelConfig(
-        name="m", n_estimators=1, max_features=1, min_samples_leaf=1, bootstrap=True
-    )
+    model = ModelConfig(name="m", type="random_forest", params={"n_estimators": 1})
     return RunConfig(
         dataset=dataset, experiment=experiment, model=model, overrides=["--set experiment.seed=5"]
     )

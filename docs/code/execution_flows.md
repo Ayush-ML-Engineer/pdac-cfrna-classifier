@@ -116,7 +116,8 @@ Points to remember:
 **Classifier** (`models.build_paper_pipeline`, used by `models.score_task` and
 `training.train_bundle`): an imblearn `Pipeline` with three steps, `log` (`np.log1p`), `smote`
 (adds `n_synthetic_pdac` synthetic PDAC samples, or balances the classes when it is `null`; only
-active while fitting) and `rf` (random forest from `configs/model.yaml`). `models.score_task`
+active while fitting) and the classifier chosen by the model config (`clf`; the paper's random forest by default, see
+[model_comparison.md](model_comparison.md)). `models.score_task`
 fits it and returns `predict_proba` for class 1 as a Series named `pdac_score`.
 
 ---

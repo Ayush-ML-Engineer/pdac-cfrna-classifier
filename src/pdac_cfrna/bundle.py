@@ -17,6 +17,8 @@ from pdac_cfrna.normalization import NormalizationConstants
 BUNDLE_FORMAT_VERSION = 1
 # A pickled model only loads reliably with the same major.minor version of these libraries.
 VERSION_CHECKED_PACKAGES = ("scikit-learn", "imbalanced-learn")
+# Checked too, but only for bundles whose model came from that library.
+OPTIONAL_CHECKED_PACKAGES = ("lightgbm", "xgboost")
 VERSION_REPORTED_PACKAGES = (
     "numpy",
     "pandas",
@@ -24,12 +26,14 @@ VERSION_REPORTED_PACKAGES = (
     "scikit-learn",
     "imbalanced-learn",
     "joblib",
+    "lightgbm",
+    "xgboost",
 )
 
 
 @dataclass
 class ModelBundle:
-    pipeline: Pipeline  # fitted: log1p -> SMOTE (fit only) -> random forest
+    pipeline: Pipeline  # fitted: log1p -> SMOTE (fit only) -> classifier
     genes: list[str]  # the genes the classifier was trained on, in column order
     normalizer: NormalizationConstants  # frozen constants for new raw counts
     metadata: dict[str, Any]  # who/what/when: experiment, task, sizes, seed, versions, ...
@@ -84,7 +88,8 @@ def load_bundle(path: str | Path) -> ModelBundle:
 
     saved = bundle.metadata.get("library_versions", {})
     installed = library_versions()
-    for package in VERSION_CHECKED_PACKAGES:
+    used = [p for p in OPTIONAL_CHECKED_PACKAGES if saved.get(p) is not None]
+    for package in (*VERSION_CHECKED_PACKAGES, *used):
         if _major_minor(saved.get(package)) != _major_minor(installed.get(package)):
             raise ValueError(
                 f"{path.name} was saved with {package} {saved.get(package)}, but "

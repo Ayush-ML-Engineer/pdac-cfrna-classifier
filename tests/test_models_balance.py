@@ -8,9 +8,7 @@ N_POS, N_NEG = 8, 16
 
 
 def _small_model() -> ModelConfig:
-    return ModelConfig(
-        name="small", n_estimators=10, max_features=1, min_samples_leaf=1, bootstrap=True
-    )
+    return ModelConfig(name="small", type="random_forest", params={"n_estimators": 10})
 
 
 def _toy_data(n_pos: int = N_POS, n_neg: int = N_NEG) -> tuple[pd.DataFrame, pd.Series]:

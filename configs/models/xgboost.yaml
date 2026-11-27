@@ -1,0 +1,13 @@
+# XGBoost gradient boosting. Starting values for about 150 samples, not tuned.
+# Use with: --model-config xgboost   Change one value: --set model.params.max_depth=2
+name: xgboost
+description: XGBoost, depth 3, 200 rounds
+type: xgboost
+params:
+  n_estimators: 200
+  learning_rate: 0.05
+  max_depth: 3
+  min_child_weight: 1.0
+  subsample: 0.8
+  colsample_bytree: 0.8
+  reg_lambda: 1.0

@@ -11,7 +11,9 @@ N_POS, N_NEG = 8, 16
 def _small_model() -> ModelConfig:
     # Few trees keep the tests fast; the paper's real values are checked in test_model_config.
     return ModelConfig(
-        name="small", n_estimators=10, max_features=1, min_samples_leaf=1, bootstrap=True
+        name="small",
+        type="random_forest",
+        params={"n_estimators": 10, "max_features": 1, "min_samples_leaf": 1, "bootstrap": True},
     )
 
 
@@ -31,12 +33,12 @@ def _toy_data(n_pos: int = N_POS, n_neg: int = N_NEG) -> tuple[pd.DataFrame, pd.
 
 def test_pipeline_has_the_three_steps_in_order():
     pipe = build_paper_pipeline(N_POS, seed=1, model=_small_model())
-    assert list(pipe.named_steps) == ["log", "smote", "rf"]
+    assert list(pipe.named_steps) == ["log", "smote", "clf"]
 
 
 def test_forest_uses_the_values_from_the_model_config():
     pipe = build_paper_pipeline(N_POS, seed=1, model=_small_model())
-    rf = pipe.named_steps["rf"]
+    rf = pipe.named_steps["clf"]
     assert rf.n_estimators == 10  # from the config, not a hardcoded 250
     assert rf.max_features == 1
     assert rf.min_samples_leaf == 1

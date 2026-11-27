@@ -10,6 +10,7 @@ Read next: [task_map.md](task_map.md) (what to run for what) and
 ## Contents
 
 - [`src/pdac_cfrna/bundle.py`](#srcpdac_cfrnabundlepy)
+- [`src/pdac_cfrna/classifiers.py`](#srcpdac_cfrnaclassifierspy)
 - [`src/pdac_cfrna/config.py`](#srcpdac_cfrnaconfigpy)
 - [`src/pdac_cfrna/data.py`](#srcpdac_cfrnadatapy)
 - [`src/pdac_cfrna/evaluation.py`](#srcpdac_cfrnaevaluationpy)
@@ -29,6 +30,7 @@ Read next: [task_map.md](task_map.md) (what to run for what) and
 - [`src/pdac_cfrna/training.py`](#srcpdac_cfrnatrainingpy)
 - [`scripts/check_data.py`](#scriptscheck_datapy)
 - [`scripts/check_task_splits.py`](#scriptscheck_task_splitspy)
+- [`scripts/compare_gene_panel.py`](#scriptscompare_gene_panelpy)
 - [`scripts/compare_genes.py`](#scriptscompare_genespy)
 - [`scripts/evaluate_external.py`](#scriptsevaluate_externalpy)
 - [`scripts/fit_reference_factors.py`](#scriptsfit_reference_factorspy)
@@ -73,6 +75,60 @@ The model bundle: everything needed to go from a raw count table to a score, in 
 - `_sidecar_path(path: Path) -> Path`
   _no docstring_
 - `_major_minor(version: str | None) -> str | None`
+  _no docstring_
+
+## `src/pdac_cfrna/classifiers.py`
+
+The classifiers the pipeline can use, one entry per model family.
+
+- Used by: `model_config`, `models`
+
+**Classes**
+
+- `class _Params`
+- `class RandomForestParams`: The random forest of Moore et al. 2025.
+  - field `n_estimators: int = Field(250, ge=1)`
+  - field `max_features: int = Field(1, ge=1)`
+  - field `min_samples_leaf: int = Field(1, ge=1)`
+  - field `bootstrap: bool = True`
+- `class LightGBMParams`: Starting values for about 150 samples, not tuned. Small trees, small leaves.
+  - field `n_estimators: int = Field(200, ge=1)`
+  - field `learning_rate: float = Field(0.05, gt=0)`
+  - field `num_leaves: int = Field(7, ge=2)`
+  - field `max_depth: int = Field(-1, ge=-1)`
+  - field `min_child_samples: int = Field(5, ge=1)`
+  - field `subsample: float = Field(0.8, gt=0, le=1)`
+  - field `subsample_freq: int = Field(1, ge=0)`
+  - field `colsample_bytree: float = Field(0.8, gt=0, le=1)`
+  - field `reg_lambda: float = Field(1.0, ge=0)`
+- `class XGBoostParams`: Starting values for about 150 samples, not tuned. Shallow trees.
+  - field `n_estimators: int = Field(200, ge=1)`
+  - field `learning_rate: float = Field(0.05, gt=0)`
+  - field `max_depth: int = Field(3, ge=1)`
+  - field `min_child_weight: float = Field(1.0, ge=0)`
+  - field `subsample: float = Field(0.8, gt=0, le=1)`
+  - field `colsample_bytree: float = Field(0.8, gt=0, le=1)`
+  - field `reg_lambda: float = Field(1.0, ge=0)`
+- `class ClassifierSpec`: One model family: its checked settings and the pipeline steps built from them.
+  - field `params: type[_Params]`
+  - field `steps: Callable[[Any, int], list[Step]]`
+
+**Functions**
+
+- `check_params(kind: str, params: dict[str, Any]) -> dict[str, Any]`
+  The full settings of a model family: the given values plus the defaults of the rest.
+- `classifier_steps(kind: str, params: dict[str, Any], seed: int) -> list[Step]`
+  The pipeline steps that follow SMOTE for this model; the last one is named "clf".
+
+**Private helpers**
+
+- `_drop_gene_names() -> Step`
+  A step that turns the table into a plain array.
+- `_random_forest_steps(params: RandomForestParams, seed: int) -> list[Step]`
+  _no docstring_
+- `_lightgbm_steps(params: LightGBMParams, seed: int) -> list[Step]`
+  _no docstring_
+- `_xgboost_steps(params: XGBoostParams, seed: int) -> list[Step]`
   _no docstring_
 
 ## `src/pdac_cfrna/config.py`
@@ -256,8 +312,9 @@ Compare the genes each run selected with the genes the paper reports.
 
 ## `src/pdac_cfrna/model_config.py`
 
-Random-forest settings (configs/model.yaml).
+Model settings (configs/model.yaml or configs/models/<name>.yaml).
 
+- Uses: `classifiers`
 - Used by: `models`, `run_config`, `thresholds`
 
 **Classes**
@@ -265,24 +322,22 @@ Random-forest settings (configs/model.yaml).
 - `class ModelConfig`
   - field `name: str = Field(pattern='^[A-Za-z0-9_-]+$')`
   - field `description: str = ''`
-  - field `n_estimators: int = Field(ge=1)`
-  - field `max_features: int = Field(ge=1)`
-  - field `min_samples_leaf: int = Field(ge=1)`
-  - field `bootstrap: bool`
+  - field `type: str`
+  - field `params: dict[str, Any] = Field(default_factory=dict)`
 
 ## `src/pdac_cfrna/models.py`
 
-The paper's classifier pipeline: log(x+1) -> SMOTE -> random forest.
+The pipeline: log(x+1) -> SMOTE -> a classifier (the paper's random forest by default).
 
-- Uses: `model_config`
+- Uses: `classifiers`, `model_config`
 - Used by: `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `thresholds`, `training`
 
 **Functions**
 
 - `build_paper_pipeline(n_pos: int, seed: int, model: ModelConfig, n_synthetic: int | None=100) -> Pipeline`
-  Build the three-step pipeline used in the paper.
+  Build the pipeline: log1p, SMOTE, then the classifier chosen by the model config.
 - `score_task(X_train: pd.DataFrame, y_train: pd.Series, X_test: pd.DataFrame, seed: int, model: ModelConfig, n_synthetic: int | None=100) -> pd.Series`
-  Fit the paper pipeline on the training data and return the PDAC score of each test sample.
+  Fit the pipeline on the training data and return the PDAC score of each test sample.
 
 ## `src/pdac_cfrna/nmf.py`
 
@@ -385,6 +440,8 @@ Summarize finished runs (runs/*/run_metadata.json) into a table for the report.
 
 **Private helpers**
 
+- `_model_type(meta: dict[str, object]) -> str`
+  The model family of a run; runs saved before model types existed were random forests.
 - `_cell(value: object) -> str`
   _no docstring_
 
@@ -413,10 +470,12 @@ One config file per kind, plus overrides.
   Return `base` with `patch` applied: mappings merge key by key, anything else replaces.
 - `parse_set(arg: str) -> tuple[list[str], Any]`
   Split ``section.key.subkey=value`` into (["section", "key", "subkey"], parsed value).
-- `load_run_config(set_args: Sequence[str]=(), patch_files: Sequence[str | Path]=(), name: str | None=None, config_dir: Path=CONFIG_DIR) -> RunConfig`
+- `model_preset_path(model_config: str, config_dir: Path) -> Path`
+  configs/models/<name>.yaml, with a message listing the available names if it is missing.
+- `load_run_config(set_args: Sequence[str]=(), patch_files: Sequence[str | Path]=(), name: str | None=None, config_dir: Path=CONFIG_DIR, model_config: str | None=None) -> RunConfig`
   Defaults from the three YAML files, then the patch files, then the --set changes.
 - `add_config_arguments(parser: argparse.ArgumentParser) -> None`
-  Add --patch, --set, --name and --config-dir to a script's parser.
+  Add --patch, --set, --name, --model-config and --config-dir to a script's parser.
 - `config_from_args(args: argparse.Namespace) -> RunConfig`
   _no docstring_
 - `dump_resolved(cfg: RunConfig, path: Path) -> None`
@@ -570,6 +629,21 @@ Step 3, Section 1: get the 29 genes and check the train/test split of every task
 
 **Functions**
 
+- `main() -> None`
+  _no docstring_
+
+## `scripts/compare_gene_panel.py`
+
+Check which genes of a run are on an outside gene list (for example a sequencing panel).
+
+**Functions**
+
+- `read_panel(path: Path) -> list[str]`
+  Gene names from a text file: separated by commas, spaces or new lines; # starts a comment.
+- `read_run_genes(run_dir: Path) -> list[str]`
+  The significant genes of a run's de_genes.csv, in its order.
+- `read_gene_file(path: Path) -> list[str]`
+  One gene per line (first column of a CSV, a header named gene is skipped).
 - `main() -> None`
   _no docstring_
 

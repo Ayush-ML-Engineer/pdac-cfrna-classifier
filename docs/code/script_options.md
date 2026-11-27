@@ -13,7 +13,7 @@ options of any script yourself: `uv run python scripts/<name>.py --help`.
 
 ## 1. Scripts that take the config options
 
-These accept `--set`, `--patch`, `--name` and `--config-dir`, added by
+These accept `--set`, `--patch`, `--name`, `--model-config` and `--config-dir`, added by
 `run_config.add_config_arguments`:
 
 | Option | Meaning | Default |
@@ -21,6 +21,7 @@ These accept `--set`, `--patch`, `--name` and `--config-dir`, added by
 | `--set section.key=value` | change one config setting; repeatable; the value is read as YAML | none |
 | `--patch FILE` | a YAML file holding only the settings to change; repeatable, applied in order | none |
 | `--name NAME` | name of the run folder | the experiment name, plus 8 hex characters if anything was changed |
+| `--model-config NAME` | use the model settings file called NAME in the `configs/models` folder instead of `configs/model.yaml` (for example `lightgbm`, `xgboost`) | the paper's random forest |
 | `--config-dir DIR` | folder holding the three default YAML files | `configs/` |
 
 Scripts with these: `scripts/run_paper_replication.py`, `scripts/replicate_de_selection.py`,

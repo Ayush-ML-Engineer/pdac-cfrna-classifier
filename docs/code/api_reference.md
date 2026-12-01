@@ -28,6 +28,7 @@ Read next: [task_map.md](task_map.md) (what to run for what) and
 - [`src/pdac_cfrna/threshold_plots.py`](#srcpdac_cfrnathreshold_plotspy)
 - [`src/pdac_cfrna/thresholds.py`](#srcpdac_cfrnathresholdspy)
 - [`src/pdac_cfrna/training.py`](#srcpdac_cfrnatrainingpy)
+- [`src/pdac_cfrna/tuning.py`](#srcpdac_cfrnatuningpy)
 - [`scripts/check_data.py`](#scriptscheck_datapy)
 - [`scripts/check_task_splits.py`](#scriptscheck_task_splitspy)
 - [`scripts/compare_gene_panel.py`](#scriptscompare_gene_panelpy)
@@ -41,6 +42,7 @@ Read next: [task_map.md](task_map.md) (what to run for what) and
 - [`scripts/select_threshold.py`](#scriptsselect_thresholdpy)
 - [`scripts/summarize_runs.py`](#scriptssummarize_runspy)
 - [`scripts/train_model.py`](#scriptstrain_modelpy)
+- [`scripts/tune_model.py`](#scriptstune_modelpy)
 
 # Package modules (`src/pdac_cfrna`)
 
@@ -81,7 +83,7 @@ The model bundle: everything needed to go from a raw count table to a score, in 
 
 The classifiers the pipeline can use, one entry per model family.
 
-- Used by: `model_config`, `models`
+- Used by: `model_config`, `models`, `tuning`
 
 **Classes**
 
@@ -315,7 +317,7 @@ Compare the genes each run selected with the genes the paper reports.
 Model settings (configs/model.yaml or configs/models/<name>.yaml).
 
 - Uses: `classifiers`
-- Used by: `models`, `run_config`, `thresholds`
+- Used by: `models`, `run_config`, `thresholds`, `tuning`
 
 **Classes**
 
@@ -330,7 +332,7 @@ Model settings (configs/model.yaml or configs/models/<name>.yaml).
 The pipeline: log(x+1) -> SMOTE -> a classifier (the paper's random forest by default).
 
 - Uses: `classifiers`, `model_config`
-- Used by: `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `thresholds`, `training`
+- Used by: `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `thresholds`, `training`, `tuning`
 
 **Functions**
 
@@ -450,7 +452,7 @@ Summarize finished runs (runs/*/run_metadata.json) into a table for the report.
 One config file per kind, plus overrides.
 
 - Uses: `config`, `experiment`, `model_config`
-- Used by: `runs`, `scripts/check_task_splits.py`, `scripts/replicate_de_selection.py`, `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `scripts/train_model.py`, `training`
+- Used by: `runs`, `scripts/check_task_splits.py`, `scripts/replicate_de_selection.py`, `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `scripts/train_model.py`, `scripts/tune_model.py`, `training`, `tuning`
 
 **Classes**
 
@@ -490,10 +492,10 @@ One config file per kind, plus overrides.
 
 ## `src/pdac_cfrna/runs.py`
 
-Run folders: one self-describing folder per experiment execution under runs/.
+Run folders (condensed copy used to test the scripts).
 
 - Uses: `config`, `run_config`
-- Used by: `scripts/compare_genes.py`, `scripts/replicate_de_selection.py`, `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `scripts/summarize_runs.py`, `scripts/train_model.py`, `training`
+- Used by: `scripts/compare_genes.py`, `scripts/replicate_de_selection.py`, `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `scripts/summarize_runs.py`, `scripts/train_model.py`, `scripts/tune_model.py`, `training`
 
 **Classes**
 
@@ -504,23 +506,21 @@ Run folders: one self-describing folder per experiment execution under runs/.
 **Functions**
 
 - `timestamp(now: datetime) -> str`
-  Fixed-width, zero-padded, no colons: sorts chronologically and is legal on Windows.
+  _no docstring_
 - `create_run_dir(exp_name: str, runs_root: Path, now: datetime) -> Path`
-  Create runs/<timestamp>_<name>/; add -2, -3 ... if that exact folder already exists.
+  _no docstring_
 - `git_info(repo_root: Path) -> dict[str, Any]`
-  Which code produced this run: commit, branch, uncommitted changes and their diff.
+  _no docstring_
 - `package_versions() -> dict[str, str | None]`
   _no docstring_
 - `run_lock(runs_root: Path, timeout: float=-1) -> FileLock`
-  One run at a time on this machine. timeout=-1 waits forever.
+  _no docstring_
 - `tracked_run(cfg: RunConfig, runs_root: Path=RUNS_ROOT, repo_root: Path=REPO_ROOT, lock_timeout: float=-1) -> Iterator[Run]`
   _no docstring_
 
 **Private helpers**
 
 - `_git(args: list[str], cwd: Path) -> str | None`
-  _no docstring_
-- `_write_metadata(run_dir: Path, meta: dict[str, Any]) -> None`
   _no docstring_
 
 ## `src/pdac_cfrna/selection.py`
@@ -602,7 +602,7 @@ Choosing a decision threshold for the PDAC score, and reporting what it does.
 Gene selection and model training for one resolved run configuration.
 
 - Uses: `bundle`, `config`, `data`, `experiment`, `models`, `run_config`, `runs`, `selection`
-- Used by: `scripts/check_task_splits.py`, `scripts/replicate_de_selection.py`, `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `scripts/train_model.py`
+- Used by: `scripts/check_task_splits.py`, `scripts/replicate_de_selection.py`, `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `scripts/train_model.py`, `scripts/tune_model.py`
 
 **Functions**
 
@@ -614,6 +614,53 @@ Gene selection and model training for one resolved run configuration.
   The genes of a run: the significant genes of the gene-selection table.
 - `train_bundle(ds: Dataset, cfg: RunConfig, genes: list[str], extra_metadata: dict[str, Any] | None=None) -> ModelBundle`
   Fit the paper's pipeline on the training rows of `ds` and package it with its normalizer.
+
+## `src/pdac_cfrna/tuning.py`
+
+Hyperparameter tuning for any registered model, on the training cohort only.
+
+- Uses: `classifiers`, `model_config`, `models`, `run_config`
+- Used by: `scripts/tune_model.py`
+
+**Classes**
+
+- `class ParamRange`: The range of one setting: int or float between low and high, or a list of choices.
+  - field `type: Literal['int', 'float', 'categorical']`
+  - field `low: float | None = None`
+  - field `high: float | None = None`
+  - field `step: float | None = None`
+  - field `log: bool = False`
+  - field `choices: list[Any] | None = None`
+  - `edges(self) -> list[Any]`
+    The extreme values this range can produce (to check them against the model).
+- `class SearchSpace`: configs/search/<type>.yaml: the model type and the ranges of the settings to tune.
+  - field `model: str`
+  - field `params: dict[str, ParamRange]`
+- `class TuningResult`: The outcome of a study: best settings, their CV AUC, the default's CV AUC, every trial.
+  - field `model: ModelConfig`
+  - field `best_values: dict[str, Any]`
+  - field `best_auc: float`
+  - field `best_auc_sd: float`
+  - field `default_auc: float`
+  - field `default_auc_sd: float`
+  - field `trials: pd.DataFrame`
+
+**Functions**
+
+- `search_space_path(model_type: str, config_dir: Path=CONFIG_DIR) -> Path`
+  configs/search/<model_type>.yaml, with the available names listed if it is missing.
+- `load_search_space(path: Path, model_type: str) -> SearchSpace`
+  Read and check a search space file; it must be for `model_type`.
+- `suggest(trial: Any, space: SearchSpace) -> dict[str, Any]`
+  Ask an Optuna trial for one value of every setting in the search space.
+- `cv_aucs(X: pd.DataFrame, y: pd.Series, model: ModelConfig, n_synthetic: int | None, folds: int=5, repeats: int=3, seed: int=0) -> list[float]`
+  AUC of every fold of repeated stratified cross-validation (same folds for the same seed).
+- `with_params(model: ModelConfig, values: dict[str, Any], name: str | None=None) -> ModelConfig`
+  A copy of `model` with some settings changed (checked like any model config).
+- `tune(X: pd.DataFrame, y: pd.Series, model: ModelConfig, space: SearchSpace, n_synthetic: int | None, n_trials: int=50, folds: int=5, repeats: int=3, seed: int=0) -> TuningResult`
+  Search the space with Optuna (TPE sampler) for the settings with the highest mean CV AUC.
+- `tuned_patch(model: ModelConfig) -> dict[str, Any]`
+  The tuned model config as a --patch file body: {"model": {...}}.
 
 # Scripts (`scripts/`)
 
@@ -770,6 +817,17 @@ Print a markdown table of the newest successful run of every experiment.
 Train a model bundle (needs frozen normalization) on the training cohorts.
 
 - Uses: `bundle`, `run_config`, `runs`, `training`
+
+**Functions**
+
+- `main() -> None`
+  _no docstring_
+
+## `scripts/tune_model.py`
+
+Tune the settings of a model on the training cohort, and save them for later runs.
+
+- Uses: `run_config`, `runs`, `training`, `tuning`
 
 **Functions**
 

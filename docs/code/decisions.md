@@ -182,6 +182,28 @@ function, one registry line and one YAML file.
   run; the 0.28 of the random forest does not transfer.
 - The function is still called `models.build_paper_pipeline`, although it builds any registered model.
 
+## D14. Tuning: one generic tuner, a search space file per model, CEDAR only (2026-11)
+
+**What.** `scripts/tune_model.py` tunes whichever model the config picks. The settings to search and
+their ranges live in `configs/search/<type>.yaml`, checked against the model's parameter class
+(an unknown setting, or a range the model would reject, fails before any training). `tuning.tune`
+uses Optuna's TPE sampler and scores every trial with the same repeated stratified CV folds on the
+training cohort, through `models.score_task`, so SMOTE stays inside each fold. The result is
+written as `tuned_model.json`, already in `--patch` format, so later runs need no new option.
+
+**Why.** Each model needs different settings tuned, but the procedure is the same; keeping the
+difference in data (YAML) and the procedure in one function keeps the comparison fair and adding a
+model cheap. Tuning on CEDAR only keeps BCC a clean test for every tuned model.
+
+**Why the paper's random forest is tuned again.** The paper's settings came from its own tuning,
+under joint normalization and its 29 genes. Our comparison uses frozen normalization and the 36
+genes, so every model, the random forest included, is tuned the same way here; the paper's
+settings stay in `configs/model.yaml` as the reference.
+
+**Cost.** The genes are fixed while tuning, so the tuning CV is slightly optimistic, equally for
+every model. The best CV AUC of many trials is optimistic too; models are compared on BCC. With
+about 20 PDAC samples gains from tuning may well be within noise.
+
 ## Open items
 
 - Decide the gene-selection rule and threshold for the final CEDAR plus BCC model (872 genes in

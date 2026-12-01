@@ -58,6 +58,20 @@ Which options matter when:
 
 Outputs: see [data_contracts.md](data_contracts.md) section 5.
 
+## 2b. `scripts/tune_model.py`
+
+Tunes the settings of the model chosen by the config (`--model-config`, or the random forest) with
+Optuna on the training cohort only. Takes the config options of section 1, plus:
+
+| Option | Values | Default | Meaning |
+| --- | --- | --- | --- |
+| `--trials` | integer, at least 1 | 50 | settings combinations tried |
+| `--folds` | integer, at least 2 | 5 | folds of the stratified CV that scores each trial |
+| `--repeats` | integer, at least 1 | 3 | repeats of that CV (more repeats, less noise, slower) |
+| `--search-space FILE` | YAML file | `configs/search/<type>.yaml` of the model type | the settings to search and their ranges |
+
+Outputs `tuned_model.json` (pass it to any script with `--patch`) and `trials.csv`.
+
 ## 3. Scripts for scoring new data (no config options)
 
 | Script | Options | Meaning |

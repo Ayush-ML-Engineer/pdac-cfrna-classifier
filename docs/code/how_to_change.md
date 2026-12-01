@@ -64,7 +64,9 @@ how to run and compare models.
   4. Install the library (`uv add <package>`) and add its name to
      `bundle.VERSION_REPORTED_PACKAGES` and `bundle.OPTIONAL_CHECKED_PACKAGES`, so a saved model
      is refused when loaded with another version.
-  5. Test: `tests/test_classifiers.py` already runs every entry of the registry (defaults are
+  5. Add `configs/search/<name>.yaml` with the settings to tune and their ranges, so
+     `scripts/tune_model.py` works for it (`tests/test_tuning.py` fails if a model type has none).
+  6. Test: `tests/test_classifiers.py` already runs every entry of the registry (defaults are
      valid, the last step is `clf`, scores are probabilities and repeatable). Add a test of your
      own only for what is special about the model.
 - **Something only one model needs** (scaling, a special argument, an extra step) belongs in that

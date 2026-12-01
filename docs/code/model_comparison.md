@@ -39,6 +39,40 @@ Predictions with labels for new data: `scripts/predict.py --model runs\<model ru
 --counts RAW.csv --out SCORES.csv --threshold-file runs\<threshold run>\threshold.json`, with the
 threshold run of the same model.
 
+## Tuning a model
+
+Comparing an untuned model with the paper's random forest is not fair, so every model, the random
+forest included, goes through the same tuning procedure before it is compared:
+
+```
+uv run python scripts/tune_model.py --name tune_lightgbm --model-config lightgbm --set dataset.normalization.mode=frozen --set dataset.normalization.reference_cohorts=[CEDAR]
+```
+
+- What is searched is in `configs/search/<type>.yaml` (one file per model type: the settings and
+  their ranges). Settings not listed keep the value of the model config. No code changes per
+  model; `tuning.tune` is generic.
+- Only CEDAR is used: the 36 genes are selected on it and each trial is scored with repeated
+  stratified CV on it (5 folds x 3 repeats, the same folds for every trial). BCC is untouched.
+- The untuned settings are scored on the same folds, so the printout shows default vs tuned.
+- The run folder holds `tuned_model.json` (the tuned model config) and `trials.csv`.
+
+Use the tuned settings in any later run with `--patch`; the type is in the file, so
+`--model-config` is not needed:
+
+```
+uv run python scripts/run_paper_replication.py --name lightgbm_tuned_all --patch runs\<tune run>\tuned_model.json --set dataset.normalization.mode=frozen --set dataset.normalization.reference_cohorts=[CEDAR]
+```
+
+Then run `scripts/select_threshold.py` and `scripts/train_model.py` with the same `--patch`.
+
+Reading the tuning numbers:
+- The tuned CV AUC is optimistic: it is the best of many tries on the same folds. Compare models
+  on BCC (the replication and threshold runs), not on the tuning CV.
+- With about 20 PDAC samples in CEDAR the CV AUC varies by about 0.05 between folds. A tuned score
+  only slightly above the default means tuning did not help.
+- Keep search spaces small (4 to 6 settings) and the trial count moderate (about 50). A large
+  search on a small dataset finds settings that fit the noise of the folds.
+
 ## Comparing models
 
 - `scripts/summarize_runs.py` lists the newest replication run of every name, with a `model`

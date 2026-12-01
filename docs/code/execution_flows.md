@@ -54,7 +54,7 @@ Every script that produces results wraps its work in `with tracked_run(cfg) as r
 3. `run_config.dump_resolved` writes `resolved_config.yaml` (usable as a `--patch` to repeat the run).
 4. `runs.git_info` records commit, branch and dirty state. If the working tree is dirty the diff
    is written to `code_changes.diff`.
-5. `run_metadata.json` is written with `"status": "running"`, the overrides, the full config and
+5. `run_metadata.json` is written with `"status": "running"`, the command line, the overrides, the full config and
    package versions.
 6. The script body runs. It puts results into `run.extra` (a dict).
 7. On exit, the metadata is rewritten: status `success` or `failed` (with the error text), the

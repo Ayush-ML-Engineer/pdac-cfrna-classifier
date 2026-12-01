@@ -140,7 +140,7 @@ run:
 | `run_metadata.json` | see below |
 | `code_changes.diff` | only if the git tree had uncommitted changes: the diff |
 
-`run_metadata.json` keys: `experiment_name`, `overrides`, `task`, `seed`, `config`, `git`,
+`run_metadata.json` keys: `experiment_name`, `command`, `overrides`, `task`, `seed`, `config`, `git`,
 `started_at`, `python`, `packages`, `status` (`running`, then `success` or `failed`),
 `finished_at`, `duration_seconds`, and `results`. A failed run also has `error`.
 `results` is whatever the script put in `run.extra`:
@@ -150,6 +150,7 @@ run:
 | `scripts/run_paper_replication.py` | `n_genes`, `n_train`, `n_train_pdac`, `n_test`, `n_test_pdac`, `seeds`, `auc_per_seed`, `mean_auc`, `std_auc`, `seed_averaged_auc`, `seed_averaged_ci_low`, `seed_averaged_ci_high` |
 | `scripts/train_model.py` | `n_genes`, `n_train`, `n_train_pdac`, `validation_auc` |
 | `scripts/select_threshold.py` | the contents of `threshold.json` (below) |
+| `scripts/tune_model.py` | `model_type`, `n_genes`, `n_train`, `n_train_pdac`, `n_trials`, `folds`, `repeats`, `search_space`, `default_cv_auc`, `default_cv_auc_sd`, `tuned_cv_auc`, `tuned_cv_auc_sd`, `tuned_values` |
 
 `reporting.runs_table` only uses runs with `status: success` and a `mean_auc` in `results`, so
 model-training and threshold runs never appear in the summary table.
@@ -167,6 +168,8 @@ Other files, by script:
 | `threshold_table.csv` | `scripts/select_threshold.py` | one row per threshold from 0.01 to 0.99: `threshold,tp,fn,tn,fp,sensitivity,specificity,precision,f1,f2,youden` |
 | `threshold.json` | `scripts/select_threshold.py` | see below |
 | `pr_curves.png`, `confusion_matrices.png` | `scripts/select_threshold.py` | the two plots |
+| `tuned_model.json` | `scripts/tune_model.py` | `{"model": {name, description, type, params}}`, every setting of the tuned model; a valid `--patch` file |
+| `trials.csv` | `scripts/tune_model.py` | `trial,mean_auc,auc_sd`, then one column per tuned setting; best trial first |
 
 `threshold.json` keys: `choose_on` (`validation` or `train`), `rule`, `n_final_genes`,
 `validation_apparent` (`counts` = tp/fn/tn/fp, `rates` = `[estimate, low, high]` Wilson interval

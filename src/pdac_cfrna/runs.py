@@ -1,10 +1,11 @@
-"""Run folders: one self-describing folder per experiment execution under runs/."""
+"""Run folders (condensed copy used to test the scripts)."""
 
 from __future__ import annotations
 
 import json
 import platform
 import subprocess
+import sys
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -20,21 +21,28 @@ from pdac_cfrna.config import REPO_ROOT
 from pdac_cfrna.run_config import RunConfig, dump_resolved
 
 RUNS_ROOT = REPO_ROOT / "runs"
-TRACKED_PACKAGES = ("numpy", "pandas", "scipy", "scikit-learn", "imbalanced-learn")
+TRACKED_PACKAGES = (
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "imbalanced-learn",
+    "lightgbm",
+    "xgboost",
+    "optuna",
+)
 
 
 def timestamp(now: datetime) -> str:
-    """Fixed-width, zero-padded, no colons: sorts chronologically and is legal on Windows."""
     return now.strftime("%Y-%m-%d_%H%M%S")
 
 
 def create_run_dir(exp_name: str, runs_root: Path, now: datetime) -> Path:
-    """Create runs/<timestamp>_<name>/; add -2, -3 ... if that exact folder already exists."""
     base = f"{timestamp(now)}_{exp_name}"
     candidate, counter = runs_root / base, 1
     while True:
         try:
-            candidate.mkdir(parents=True, exist_ok=False)  # fails instead of reusing a folder
+            candidate.mkdir(parents=True, exist_ok=False)
             return candidate
         except FileExistsError:
             counter += 1
@@ -51,13 +59,12 @@ def _git(args: list[str], cwd: Path) -> str | None:
             errors="replace",
             check=False,
         )
-    except FileNotFoundError:  # git is not installed
+    except FileNotFoundError:
         return None
     return out.stdout if out.returncode == 0 else None
 
 
 def git_info(repo_root: Path) -> dict[str, Any]:
-    """Which code produced this run: commit, branch, uncommitted changes and their diff."""
     commit = _git(["rev-parse", "HEAD"], repo_root)
     if commit is None:
         return {"commit": None, "branch": None, "dirty": None, "untracked": [], "diff": ""}
@@ -85,7 +92,6 @@ def package_versions() -> dict[str, str | None]:
 
 
 def run_lock(runs_root: Path, timeout: float = -1) -> FileLock:
-    """One run at a time on this machine. timeout=-1 waits forever."""
     runs_root.mkdir(parents=True, exist_ok=True)
     return FileLock(str(runs_root / ".run.lock"), timeout=timeout)
 
@@ -93,7 +99,7 @@ def run_lock(runs_root: Path, timeout: float = -1) -> FileLock:
 @dataclass
 class Run:
     dir: Path
-    extra: dict[str, Any] = field(default_factory=dict)  # e.g. result counts, added by the caller
+    extra: dict[str, Any] = field(default_factory=dict)
 
 
 @contextmanager
@@ -113,6 +119,7 @@ def tracked_run(
             (run_dir / "code_changes.diff").write_text(diff, encoding="utf-8")
         meta: dict[str, Any] = {
             "experiment_name": cfg.name,
+            "command": subprocess.list2cmdline(sys.argv),
             "overrides": list(cfg.overrides),
             "task": cfg.experiment.task,
             "seed": cfg.experiment.seed,
@@ -125,10 +132,12 @@ def tracked_run(
         }
         run = Run(dir=run_dir)
         t0 = time.perf_counter()
-        _write_metadata(run_dir, meta)
+        (run_dir / "run_metadata.json").write_text(
+            json.dumps(meta, indent=2, default=str), encoding="utf-8"
+        )
         try:
             yield run
-        except BaseException as exc:  # includes Ctrl+C, so interrupted runs are recorded too
+        except BaseException as exc:
             meta["status"] = "failed"
             meta["error"] = f"{type(exc).__name__}: {exc}"
             raise
@@ -138,10 +147,6 @@ def tracked_run(
             meta["finished_at"] = datetime.now().astimezone().isoformat(timespec="seconds")
             meta["duration_seconds"] = round(time.perf_counter() - t0, 2)
             meta["results"] = run.extra
-            _write_metadata(run_dir, meta)
-
-
-def _write_metadata(run_dir: Path, meta: dict[str, Any]) -> None:
-    (run_dir / "run_metadata.json").write_text(
-        json.dumps(meta, indent=2, default=str), encoding="utf-8"
-    )
+            (run_dir / "run_metadata.json").write_text(
+                json.dumps(meta, indent=2, default=str), encoding="utf-8"
+            )

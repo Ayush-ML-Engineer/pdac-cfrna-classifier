@@ -56,7 +56,8 @@ def test_lock_blocks_a_second_run_while_the_first_is_active(tmp_path):
         pass
 
 
-def test_successful_run_records_inputs_and_outcome(tmp_path):
+def test_successful_run_records_inputs_and_outcome(tmp_path, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["scripts/x.py", "--name", "my exp"])
     runs, repo = tmp_path / "runs", tmp_path / "repo"
     repo.mkdir()
     with tracked_run(_cfg(), runs_root=runs, repo_root=repo) as run:
@@ -67,6 +68,7 @@ def test_successful_run_records_inputs_and_outcome(tmp_path):
     assert meta["seed"] == 5
     assert meta["results"] == {"n_significant": 29}
     assert meta["overrides"] == ["--set experiment.seed=5"]
+    assert meta["command"] == 'scripts/x.py --name "my exp"'
     assert meta["config"]["experiment"]["name"] == "my_exp"
     assert meta["duration_seconds"] >= 0
     saved = yaml.safe_load((run.dir / "resolved_config.yaml").read_text())

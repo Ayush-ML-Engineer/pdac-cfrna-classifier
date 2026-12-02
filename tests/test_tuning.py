@@ -171,3 +171,22 @@ def test_the_saved_tuned_model_works_as_a_patch(tmp_path):
     assert cfg.model == tuned
     again = load_run_config(patch_files=[path], model_config="lightgbm")
     assert again.model == tuned
+
+
+def test_the_default_is_kept_when_no_trial_beats_it(monkeypatch):
+    import pdac_cfrna.tuning as tuning
+
+    X, y = _data()
+    model = _rf()
+
+    def fake_cv(X, y, cfg, *args):
+        return [0.99, 0.98] if cfg.params == model.params else [0.6, 0.5]
+
+    monkeypatch.setattr(tuning, "cv_aucs", fake_cv)
+    space = _space(max_features={"type": "int", "low": 2, "high": 4})
+    result = tune(X, y, model, space, None, n_trials=3, folds=3, repeats=1)
+    assert result.kept_default
+    assert result.model == model
+    assert result.best_values == {}
+    assert result.best_auc == pytest.approx(result.default_auc)
+    assert len(result.trials) == 3

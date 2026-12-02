@@ -16,6 +16,7 @@ Read next: [task_map.md](task_map.md) (what to run for what) and
 - [`src/pdac_cfrna/evaluation.py`](#srcpdac_cfrnaevaluationpy)
 - [`src/pdac_cfrna/experiment.py`](#srcpdac_cfrnaexperimentpy)
 - [`src/pdac_cfrna/gene_comparison.py`](#srcpdac_cfrnagene_comparisonpy)
+- [`src/pdac_cfrna/model_comparison.py`](#srcpdac_cfrnamodel_comparisonpy)
 - [`src/pdac_cfrna/model_config.py`](#srcpdac_cfrnamodel_configpy)
 - [`src/pdac_cfrna/models.py`](#srcpdac_cfrnamodelspy)
 - [`src/pdac_cfrna/nmf.py`](#srcpdac_cfrnanmfpy)
@@ -35,9 +36,11 @@ Read next: [task_map.md](task_map.md) (what to run for what) and
 - [`scripts/compare_genes.py`](#scriptscompare_genespy)
 - [`scripts/evaluate_external.py`](#scriptsevaluate_externalpy)
 - [`scripts/fit_reference_factors.py`](#scriptsfit_reference_factorspy)
+- [`scripts/make_model_comparison_table.py`](#scriptsmake_model_comparison_tablepy)
 - [`scripts/normalize_counts.py`](#scriptsnormalize_countspy)
 - [`scripts/predict.py`](#scriptspredictpy)
 - [`scripts/replicate_de_selection.py`](#scriptsreplicate_de_selectionpy)
+- [`scripts/run_model_comparison.py`](#scriptsrun_model_comparisonpy)
 - [`scripts/run_paper_replication.py`](#scriptsrun_paper_replicationpy)
 - [`scripts/select_threshold.py`](#scriptsselect_thresholdpy)
 - [`scripts/summarize_runs.py`](#scriptssummarize_runspy)
@@ -137,7 +140,7 @@ The classifiers the pipeline can use, one entry per model family.
 
 Typed, validated configuration.
 
-- Used by: `data`, `gene_comparison`, `run_config`, `runs`, `scripts/check_data.py`, `scripts/compare_genes.py`, `training`
+- Used by: `data`, `gene_comparison`, `run_config`, `runs`, `scripts/check_data.py`, `scripts/compare_genes.py`, `scripts/make_model_comparison_table.py`, `scripts/run_model_comparison.py`, `training`
 
 **Classes**
 
@@ -311,6 +314,45 @@ Compare the genes each run selected with the genes the paper reports.
   _no docstring_
 - `_gene_table(genes: list[str], table: pd.DataFrame | None, limit: int) -> list[str]`
   A markdown table (or a plain list when no selection table exists), shortest q first.
+
+## `src/pdac_cfrna/model_comparison.py`
+
+Compare models across tasks, with default and tuned settings, on the validation cohort.
+
+- Uses: `thresholds`
+- Used by: `scripts/make_model_comparison_table.py`, `scripts/run_model_comparison.py`
+
+**Functions**
+
+- `tune_name(task: str, model: str) -> str`
+  Experiment name of the tuning run of one model on one task.
+- `experiment_name(task: str, model: str, version: str) -> str`
+  Experiment name of the evaluation run of one model, task and version.
+- `threshold_name(where: str, task: str, model: str, version: str) -> str`
+  Experiment name of the threshold run of one model, task and version.
+- `threshold_results(results: dict[str, Any]) -> dict[str, Any]`
+  Threshold, sensitivity, specificity (with 95% CI) and confusion counts on BCC.
+- `latest_successful_run(runs_root: str | Path, name: str) -> Path | None`
+  The newest run folder of this experiment name that finished successfully, or None.
+- `comparison_table(runs_root: str | Path, tasks: tuple[str, ...]=TASKS, models: tuple[str, ...]=MODELS, threshold_on: str='cedar') -> pd.DataFrame`
+  One row per task, model and version; missing runs give a row with empty numbers.
+- `summary_markdown(table: pd.DataFrame) -> str`
+  One markdown table per task: model, default and tuned BCC AUC, and the change.
+
+**Private helpers**
+
+- `_read_meta(folder: Path) -> dict[str, Any] | None`
+  _no docstring_
+- `_tune_folder_used(meta: dict[str, Any], runs_root: Path, task: str, model: str) -> Path | None`
+  The tuning run whose tuned_model.json this evaluation run was patched with.
+- `_num(value: object) -> str`
+  _no docstring_
+- `_auc_with_ci(row: pd.Series) -> str`
+  _no docstring_
+- `_rate(row: pd.Series, name: str, short: str) -> str`
+  _no docstring_
+- `_count(value: object) -> str`
+  _no docstring_
 
 ## `src/pdac_cfrna/model_config.py`
 
@@ -495,7 +537,7 @@ One config file per kind, plus overrides.
 Run folders (condensed copy used to test the scripts).
 
 - Uses: `config`, `run_config`
-- Used by: `scripts/compare_genes.py`, `scripts/replicate_de_selection.py`, `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `scripts/summarize_runs.py`, `scripts/train_model.py`, `scripts/tune_model.py`, `training`
+- Used by: `scripts/compare_genes.py`, `scripts/make_model_comparison_table.py`, `scripts/replicate_de_selection.py`, `scripts/run_model_comparison.py`, `scripts/run_paper_replication.py`, `scripts/select_threshold.py`, `scripts/summarize_runs.py`, `scripts/train_model.py`, `scripts/tune_model.py`, `training`
 
 **Classes**
 
@@ -571,7 +613,7 @@ Plots for threshold selection: precision-recall curves and confusion matrices.
 Choosing a decision threshold for the PDAC score, and reporting what it does.
 
 - Uses: `experiment`, `model_config`, `models`, `selection`
-- Used by: `scripts/select_threshold.py`, `threshold_plots`
+- Used by: `model_comparison`, `scripts/select_threshold.py`, `threshold_plots`
 
 **Functions**
 
@@ -644,6 +686,7 @@ Hyperparameter tuning for any registered model, on the training cohort only.
   - field `default_auc: float`
   - field `default_auc_sd: float`
   - field `trials: pd.DataFrame`
+  - field `kept_default: bool = False`
 
 **Functions**
 
@@ -739,6 +782,17 @@ Learn the intrinsic/extrinsic gene factors (NMF), and optionally extend them to 
 - `_write(table: pd.DataFrame, path: str) -> Path`
   _no docstring_
 
+## `scripts/make_model_comparison_table.py`
+
+Build the model comparison table: every model, default and tuned, for every task, on BCC.
+
+- Uses: `config`, `model_comparison`, `runs`
+
+**Functions**
+
+- `main() -> None`
+  _no docstring_
+
 ## `scripts/normalize_counts.py`
 
 Normalize a raw count table (genes x samples) with cf-normalization followed by TMM.
@@ -769,6 +823,23 @@ Run the paper's DE gene selection as described by an experiment YAML.
 
 **Functions**
 
+- `main() -> None`
+  _no docstring_
+
+## `scripts/run_model_comparison.py`
+
+Make every run the model comparison table needs: tuning, then default and tuned evaluation.
+
+- Uses: `config`, `model_comparison`, `runs`
+
+**Functions**
+
+- `model_flags(model: str) -> list[str]`
+  The random forest is the default model (configs/model.yaml); others have a preset file.
+- `threshold_flags(where: str, rule: str) -> list[str]`
+  _no docstring_
+- `run(script: str, name: str, extra: list[str], dry_run: bool) -> None`
+  _no docstring_
 - `main() -> None`
   _no docstring_
 

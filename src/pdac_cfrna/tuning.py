@@ -193,6 +193,7 @@ class TuningResult:
     default_auc: float
     default_auc_sd: float
     trials: pd.DataFrame
+    kept_default: bool = False  # no trial beat the default settings, so they were kept
 
 
 def tune(
@@ -209,7 +210,9 @@ def tune(
     """Search the space with Optuna (TPE sampler) for the settings with the highest mean CV AUC.
 
     `X` and `y` must be training rows only. The default settings of `model` are scored on the same
-    folds, so the gain from tuning can be read directly.
+    folds, so the gain from tuning can be read directly. If no trial beats the default settings,
+    the default settings are returned (kept_default is True), so tuning never makes a model worse
+    on these folds.
     """
     import optuna
 
@@ -236,13 +239,25 @@ def tune(
     ]
     trials = pd.DataFrame(rows).sort_values("mean_auc", ascending=False, kind="stable")
     best = study.best_trial
+    default_auc, default_sd = float(np.mean(default)), float(np.std(default, ddof=1))
+    if float(best.value or 0.0) <= default_auc:
+        return TuningResult(
+            model=model,
+            best_values={},
+            best_auc=default_auc,
+            best_auc_sd=default_sd,
+            default_auc=default_auc,
+            default_auc_sd=default_sd,
+            trials=trials.reset_index(drop=True),
+            kept_default=True,
+        )
     return TuningResult(
         model=with_params(model, best.params, name=f"{model.name}_tuned"),
         best_values=dict(best.params),
         best_auc=float(best.value or 0.0),
         best_auc_sd=float(best.user_attrs["auc_sd"]),
-        default_auc=float(np.mean(default)),
-        default_auc_sd=float(np.std(default, ddof=1)),
+        default_auc=default_auc,
+        default_auc_sd=default_sd,
         trials=trials.reset_index(drop=True),
     )
 

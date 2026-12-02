@@ -94,3 +94,48 @@ Reading the tuning numbers:
   than those of a random forest, so a threshold does not carry over from one model to another.
 - The saved model of `scripts/train_model.py` is one seed. The AUC of the replication run is the
   mean over seeds, so the two can differ a little.
+
+## The comparison table (every model, default and tuned, every task)
+
+Two commands, run from the repo root:
+
+```
+uv run python scripts/run_model_comparison.py
+uv run python scripts/make_model_comparison_table.py
+```
+
+The first makes every run the table needs; the second reads them and writes
+`reports/model_comparison.md` (per task: an AUC table and a threshold table with sensitivity,
+specificity and the confusion counts), `reports/model_comparison.csv` (every number, with the
+run folder it came from) and one confusion matrix figure per task, model and version in
+`reports/confusion_matrices/`. The table can be built at any time: runs that do not
+exist yet show "not run".
+
+For each task and model the first command makes five runs. Their names come from
+`model_comparison.tune_name`, `model_comparison.experiment_name` and
+`model_comparison.threshold_name`:
+
+| Run name | Script | What it is |
+| --- | --- | --- |
+| `tune-<task>-<model>` | `scripts/tune_model.py` | tuning on CEDAR only, gives `tuned_model.json` |
+| `compare-<task>-<model>-default` | `scripts/run_paper_replication.py` | default settings, trained on CEDAR, scored on BCC |
+| `compare-<task>-<model>-tuned` | `scripts/run_paper_replication.py` | the same, patched with that `tuned_model.json` |
+| `threshold-on_cedar-<task>-<model>-default` and `-tuned` | `scripts/select_threshold.py` | threshold and confusion matrix on BCC for each version |
+
+Where the threshold is chosen is set with the threshold option of both commands (the same value
+for both):
+
+- cedar (the default): on CEDAR out-of-fold scores with the fixed genes, locked, then applied
+  once to BCC. BCC plays no part in choosing it, so the BCC counts are whole numbers from one
+  honest test. The fixed genes were chosen on all of CEDAR, which makes the out-of-fold scores a
+  little optimistic; that only moves where the threshold lands.
+- bcc: chosen on part of BCC and tested on the rest, repeated 20 times. Counts are the mean of
+  the repeats, so they have decimals; the run names start with `threshold-on_bcc-`.
+
+All of them use frozen normalization with CEDAR as the reference and the fixed 36 genes chosen
+with the `pdac_vs_all` labels. A name that already has a successful run is skipped, so after a
+crash the same command continues where it stopped; `--rerun` redoes everything, `--dry-run`
+prints the commands only, `--tasks` / `--models` / `--trials` narrow or change the work.
+
+If no tuning trial beats the default settings on CEDAR, `tuned_model.json` holds the defaults and
+the table marks the tuned cell "(defaults kept)".

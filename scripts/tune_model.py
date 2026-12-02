@@ -92,12 +92,15 @@ def main() -> None:
             tuned_cv_auc=result.best_auc,
             tuned_cv_auc_sd=result.best_auc_sd,
             tuned_values=result.best_values,
+            kept_default=result.kept_default,
         )
 
         print(
             f"  default settings: CV AUC {result.default_auc:.3f} (sd {result.default_auc_sd:.3f})"
         )
         print(f"  tuned settings:   CV AUC {result.best_auc:.3f} (sd {result.best_auc_sd:.3f})")
+        if result.kept_default:
+            print("  No trial beat the default settings, so tuned_model.json has the defaults.")
         for name, value in result.best_values.items():
             print(f"    {name} = {value}")
         print(

@@ -232,6 +232,33 @@ def _count(value: object) -> str:
     return str(int(number)) if number.is_integer() else f"{number:.1f}"
 
 
+HOW_TO_READ = """## How to read the threshold tables
+
+Each model gives every BCC sample a score from 0 to 1. Samples at or above the threshold are
+called PDAC; samples below it are called "not PDAC". Comparing that call with the true
+diagnosis puts every sample in one of four boxes:
+
+| | Model says PDAC | Model says not PDAC |
+| --- | --- | --- |
+| **Has PDAC** | **TP** (true positive): cancer caught | **FN** (false negative): cancer missed |
+| **No PDAC** | **FP** (false positive): false alarm | **TN** (true negative): correctly cleared |
+
+- **Sensitivity** = TP / (TP + FN): of the people who have PDAC, the share the model catches.
+  0.81 means 81 of every 100 cancers are found and 19 are missed.
+- **Specificity** = TN / (TN + FP): of the people without PDAC, the share the model correctly
+  clears. 0.78 means 78 of every 100 are cleared and 22 get a false alarm.
+- **Threshold**: lowering it catches more cancers (higher sensitivity) but raises more false
+  alarms (lower specificity); raising it does the opposite. It is chosen with the F2 rule,
+  which counts a missed cancer as twice as bad as a false alarm.
+- **Who counts as "not PDAC"** depends on the task: everyone else (healthy, benign pancreas
+  disease and other cancers) for pdac_vs_all, people without cancer for pdac_vs_non_cancer, and
+  people with benign pancreas disease for pdac_vs_benign.
+- **The 95% CI** is the range the true value plausibly lies in. BCC has only 21 PDAC samples, so
+  one sample moves sensitivity by about 0.05 and the ranges are wide; a difference between two
+  models smaller than their ranges is not a real difference.
+"""
+
+
 def summary_markdown(table: pd.DataFrame) -> str:
     """One markdown table per task: model, default and tuned BCC AUC, and the change."""
     parts = []
@@ -281,4 +308,4 @@ def summary_markdown(table: pd.DataFrame) -> str:
         "genes), locked, then applied once to BCC. Chosen on bcc: picked on part of BCC and "
         "tested on the rest, repeated; counts are the mean over the repeats."
     )
-    return "\n\n".join(parts) + "\n\n" + note + "\n"
+    return "\n\n".join(parts) + "\n\n" + note + "\n\n" + HOW_TO_READ

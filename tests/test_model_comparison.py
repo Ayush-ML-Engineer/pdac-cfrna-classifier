@@ -167,3 +167,11 @@ def test_table_and_summary_show_the_threshold_and_confusion_counts(tmp_path):
     assert "| lightgbm | tuned | not run |" in text
     other = comparison_table(tmp_path, tasks=(task,), models=(model,), threshold_on="bcc")
     assert other["threshold_folder"].isna().all()
+
+
+def test_summary_explains_the_confusion_matrix():
+    table = comparison_table(Path("does-not-exist"), tasks=("pdac_vs_all",), models=("lightgbm",))
+    text = summary_markdown(table)
+    assert "## How to read the threshold tables" in text
+    for term in ("**TP**", "**FN**", "**FP**", "**TN**", "**Sensitivity**", "**Specificity**"):
+        assert term in text

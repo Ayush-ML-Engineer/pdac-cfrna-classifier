@@ -41,7 +41,7 @@ def main() -> None:
     args = parser.parse_args()
 
     table = comparison_table(args.runs, threshold_on=args.threshold_on)
-    text = "## Model comparison on BCC\n\n" + summary_markdown(table)
+    text = summary_markdown(table)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "model_comparison.md").write_text(text, encoding="utf-8")

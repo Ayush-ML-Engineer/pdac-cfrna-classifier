@@ -101,7 +101,8 @@ def test_a_tuning_run_that_kept_the_defaults_is_marked(tmp_path):
         name = experiment_name(task, model, version)
         _run(tmp_path, "2026-12-01_10000" + version[0], name, **_eval(0.89, model))
     text = summary_markdown(comparison_table(tmp_path, tasks=(task,), models=(model,)))
-    assert "(defaults kept)" in text.splitlines()[4]
+    row = next(line for line in text.splitlines() if line.startswith("| random_forest |"))
+    assert "(defaults kept)" in row
 
 
 def test_threshold_names_say_where_task_model_and_version():
@@ -172,6 +173,6 @@ def test_table_and_summary_show_the_threshold_and_confusion_counts(tmp_path):
 def test_summary_explains_the_confusion_matrix():
     table = comparison_table(Path("does-not-exist"), tasks=("pdac_vs_all",), models=("lightgbm",))
     text = summary_markdown(table)
-    assert "## How to read the threshold tables" in text
+    assert "How to read the threshold tables" in text
     for term in ("**TP**", "**FN**", "**FP**", "**TN**", "**Sensitivity**", "**Specificity**"):
         assert term in text

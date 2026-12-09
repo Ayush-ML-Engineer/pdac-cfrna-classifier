@@ -81,7 +81,7 @@ def test_table_fills_rows_and_marks_missing_runs(tmp_path):
     assert table[table["model"] == "xgboost"]["run_folder"].isna().all()
 
     text = summary_markdown(table)
-    assert "### pdac_vs_all" in text
+    assert "pdac_vs_all" in text
     assert "| lightgbm | 0.850 (0.790 to 0.890) | 0.870 (0.810 to 0.910) | +0.020 |" in text
     assert "| xgboost | not run | not run |  |" in text
 

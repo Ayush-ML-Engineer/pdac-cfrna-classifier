@@ -41,3 +41,6 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+# --- Scratch Folder ---
+scratch/

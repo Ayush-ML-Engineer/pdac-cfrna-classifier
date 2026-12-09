@@ -273,7 +273,8 @@ def summary_markdown(table: pd.DataFrame) -> str:
     parts = []
     for task, task_rows in table.groupby("task", sort=False):
         lines = [
-            f"### {task}",
+            "### <span style='text-decoration: underline; text-underline-offset: 5px;'>"
+            f"{task}:</span>",
             "",
             "| Model | Default: BCC AUC (95% CI) | Tuned: BCC AUC (95% CI) | Change | "
             "CEDAR CV AUC default / tuned |",
@@ -294,7 +295,8 @@ def summary_markdown(table: pd.DataFrame) -> str:
             f"Threshold on BCC (chosen on {task_rows['threshold_on'].iloc[0]}):",
             "",
             "| Model | Version | Threshold | Sensitivity (95% CI) | Specificity (95% CI) | "
-            "TP | FN | TN | FP |",
+            "TP (cancer caught) | FN (cancer missed) | "
+            "TN (correctly cleared) | FP (false alarm) |",
             "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
         for _, r in task_rows.iterrows():
@@ -317,7 +319,7 @@ def summary_markdown(table: pd.DataFrame) -> str:
         "genes), locked, then applied once to BCC. Chosen on bcc: picked on part of BCC and "
         "tested on the rest, repeated; counts are the mean over the repeats."
     )
-    # return "\n\n".join(parts) + "\n\n" + note + "\n\n" + HOW_TO_READ
+
     return (
         HOW_TO_READ
         + "\n\n## Model comparison on BCC\n\n"

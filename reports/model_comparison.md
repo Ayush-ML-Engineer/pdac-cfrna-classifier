@@ -26,7 +26,7 @@ diagnosis puts every sample in one of four boxes:
 
 ## Model comparison on BCC
 
-### pdac_vs_all
+### <span style='text-decoration: underline; text-underline-offset: 5px;'>pdac_vs_all:</span>
 
 | Model | Default: BCC AUC (95% CI) | Tuned: BCC AUC (95% CI) | Change | CEDAR CV AUC default / tuned |
 | --- | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ diagnosis puts every sample in one of four boxes:
 
 Threshold on BCC (chosen on cedar):
 
-| Model | Version | Threshold | Sensitivity (95% CI) | Specificity (95% CI) | TP | FN | TN | FP |
+| Model | Version | Threshold | Sensitivity (95% CI) | Specificity (95% CI) | TP (cancer caught) | FN (cancer missed) | TN (correctly cleared) | FP (false alarm) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | random_forest | default | 0.35 | 0.667 (0.454 to 0.828) | 0.892 (0.801 to 0.944) | 14 | 7 | 66 | 8 |
 | random_forest | tuned | 0.30 | 0.714 (0.500 to 0.862) | 0.878 (0.785 to 0.935) | 15 | 6 | 65 | 9 |
@@ -45,7 +45,7 @@ Threshold on BCC (chosen on cedar):
 | xgboost | default | 0.23 | 0.667 (0.454 to 0.828) | 0.784 (0.677 to 0.862) | 14 | 7 | 58 | 16 |
 | xgboost | tuned | 0.18 | 0.619 (0.409 to 0.792) | 0.838 (0.738 to 0.905) | 13 | 8 | 62 | 12 |
 
-### pdac_vs_non_cancer
+### <span style='text-decoration: underline; text-underline-offset: 5px;'>pdac_vs_non_cancer:</span>
 
 | Model | Default: BCC AUC (95% CI) | Tuned: BCC AUC (95% CI) | Change | CEDAR CV AUC default / tuned |
 | --- | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ Threshold on BCC (chosen on cedar):
 
 Threshold on BCC (chosen on cedar):
 
-| Model | Version | Threshold | Sensitivity (95% CI) | Specificity (95% CI) | TP | FN | TN | FP |
+| Model | Version | Threshold | Sensitivity (95% CI) | Specificity (95% CI) | TP (cancer caught) | FN (cancer missed) | TN (correctly cleared) | FP (false alarm) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | random_forest | default | 0.30 | 0.857 (0.654 to 0.950) | 0.877 (0.768 to 0.939) | 18 | 3 | 50 | 7 |
 | random_forest | tuned | 0.45 | 0.571 (0.365 to 0.755) | 0.947 (0.856 to 0.982) | 12 | 9 | 54 | 3 |
@@ -64,7 +64,7 @@ Threshold on BCC (chosen on cedar):
 | xgboost | default | 0.09 | 0.857 (0.654 to 0.950) | 0.684 (0.555 to 0.790) | 18 | 3 | 39 | 18 |
 | xgboost | tuned | 0.13 | 0.762 (0.549 to 0.894) | 0.772 (0.648 to 0.862) | 16 | 5 | 44 | 13 |
 
-### pdac_vs_benign
+### <span style='text-decoration: underline; text-underline-offset: 5px;'>pdac_vs_benign:</span>
 
 | Model | Default: BCC AUC (95% CI) | Tuned: BCC AUC (95% CI) | Change | CEDAR CV AUC default / tuned |
 | --- | --- | --- | --- | --- |
@@ -74,7 +74,7 @@ Threshold on BCC (chosen on cedar):
 
 Threshold on BCC (chosen on cedar):
 
-| Model | Version | Threshold | Sensitivity (95% CI) | Specificity (95% CI) | TP | FN | TN | FP |
+| Model | Version | Threshold | Sensitivity (95% CI) | Specificity (95% CI) | TP (cancer caught) | FN (cancer missed) | TN (correctly cleared) | FP (false alarm) |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | random_forest | default | 0.40 | 0.857 (0.654 to 0.950) | 0.783 (0.581 to 0.903) | 18 | 3 | 18 | 5 |
 | random_forest | tuned | 0.47 | 0.952 (0.773 to 0.992) | 0.739 (0.535 to 0.875) | 20 | 1 | 17 | 6 |
